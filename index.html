@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Contact Manager</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f4f7fa;
+      margin: 0;
+      padding: 0;
+    }
+
+    .container {
+      max-width: 400px;
+      margin: 30px auto;
+      background: white;
+      border-radius: 10px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+      padding: 20px;
+    }
+
+    h2 {
+      text-align: center;
+      color: #333;
+    }
+
+    label {
+      display: block;
+      margin-top: 10px;
+      color: #555;
+    }
+
+    input {
+      width: 100%;
+      padding: 10px;
+      margin-top: 5px;
+      border: 1px solid #ccc;
+      border-radius: 5px;
+    }
+
+    button {
+      width: 48%;
+      padding: 10px;
+      border: none;
+      border-radius: 5px;
+      color: white;
+      font-size: 15px;
+      margin-top: 15px;
+    }
+
+    #saveBtn { background-color: #007BFF; }
+    #clearBtn { background-color: #DC3545; }
+    #excelBtn { background-color: #28A745; }
+    #pdfBtn { background-color: #6F42C1; }
+
+    .buttons {
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+    }
+
+    .message {
+      text-align: center;
+      color: green;
+      margin-top: 10px;
+    }
+
+    ul {
+      list-style: none;
+      padding: 0;
+      margin-top: 20px;
+    }
+
+    li {
+      background: #f1f1f1;
+      padding: 10px;
+      border-radius: 5px;
+      margin-bottom: 8px;
+    }
+
+    @media (max-width: 480px) {
+      .container { margin: 10px; }
+      button { font-size: 13px; width: 48%; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <h2>Contact Manager</h2>
+
+    <label>Name:</label>
+    <input type="text" id="name" placeholder="Enter name">
+
+    <label>Email:</label>
+    <input type="email" id="email" placeholder="Enter email">
+
+    <label>Phone:</label>
+    <input type="text" id="phone" placeholder="Enter phone">
+
+    <div class="buttons">
+      <button id="saveBtn">Save Contact</button>
+      <button id="clearBtn">Clear All</button>
+      <button id="excelBtn">Download Excel</button>
+      <button id="pdfBtn">Download PDF</button>
+    </div>
+
+    <div class="message" id="message"></div>
+    <ul id="contactList"></ul>
+  </div>
+
+  <script>
+    const nameInput = document.getElementById('name');
+    const emailInput = document.getElementById('email');
+    const phoneInput = document.getElementById('phone');
+    const message = document.getElementById('message');
+    const contactList = document.getElementById('contactList');
+
+    function loadContacts() {
+      const contacts = JSON.parse(localStorage.getItem('contacts')) || [];
+      contactList.innerHTML = '';
+      contacts.forEach(contact => {
+        const li = document.createElement('li');
+        li.textContent = `${contact.name} - ${contact.email} - ${contact.phone}`;
+        contactList.appendChild(li);
+      });
+    }
+
+    document.getElementById('saveBtn').addEventListener('click', () => {
+      const name = nameInput.value.trim();
+      const email = emailInput.value.trim();
+      const phone = phoneInput.value.trim();
+
+      if (!name || !email || !phone) {
+        message.textContent = "Please fill all fields!";
+        message.style.color = "red";
+        return;
+      }
+
+      try {
+        const contacts = JSON.parse(localStorage.getItem('contacts')) || [];
+        contacts.push({ name, email, phone });
+        localStorage.setItem('contacts', JSON.stringify(contacts));
+
+        message.textContent = "Contact saved successfully!";
+        message.style.color = "green";
+
+        nameInput.value = '';
+        emailInput.value = '';
+        phoneInput.value = '';
+        loadContacts();
+      } catch (e) {
+        if (e.name === 'QuotaExceededError') {
+          alert("⚠️ Local Storage is full! Please download your contacts to free up space.");
+        } else {
+          console.error("Error saving contact:", e);
+        }
+      }
+    });
+
+    document.getElementById('clearBtn').addEventListener('click', () => {
+      localStorage.clear();
+      contactList.innerHTML = '';
+      message.textContent = "All contacts cleared!";
+      message.style.color = "red";
+      setTimeout(() => message.textContent = '', 2000);
+    });
+
+    document.getElementById('excelBtn').addEventListener('click', () => {
+      const contacts = JSON.parse(localStorage.getItem('contacts')) || [];
+      if (contacts.length === 0) {
+        alert("No contacts to download!");
+        return;
+      }
+
+      const worksheet = XLSX.utils.json_to_sheet(contacts);
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, worksheet, "Contacts");
+      XLSX.writeFile(workbook, "contacts.xlsx");
+    });
+
+    document.getElementById('pdfBtn').addEventListener('click', () => {
+      const contacts = JSON.parse(localStorage.getItem('contacts')) || [];
+      if (contacts.length === 0) {
+        alert("No contacts to download!");
+        return;
+      }
+
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF();
+
+      doc.text("Contact List", 10, 10);
+      let y = 20;
+      contacts.forEach((c, index) => {
+        doc.text(`${index + 1}. ${c.name} - ${c.email} - ${c.phone}`, 10, y);
+        y += 10;
+      });
+
+      doc.save("contacts.pdf");
+    });
+
+    loadContacts();
+  </script>
+</body>
+</html>
